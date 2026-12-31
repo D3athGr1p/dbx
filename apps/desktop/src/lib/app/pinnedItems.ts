@@ -45,6 +45,35 @@ export function inheritNaturalTreeNodeOrder(source: TreeNode, target: TreeNode):
   return target;
 }
 
+/**
+ * Gives rows that join an already ordered list a natural order next to their
+ * same-type name neighbor, so they are not appended after every listed row.
+ * `nodes` must be sorted by name; rows that already have an order keep it.
+ */
+export function placeNewTreeNodesInNaturalOrder(nodes: readonly TreeNode[]): void {
+  const orders = nodes
+    .map(naturalTreeNodeOrder)
+    .filter((order) => order !== undefined)
+    .sort((left, right) => left - right);
+  if (orders.length === 0) return;
+
+  nodes.forEach((node, index) => {
+    if (naturalTreeNodeOrder(node) !== undefined) return;
+    const isOrderedSibling = (other: TreeNode) => other.type === node.type && naturalTreeNodeOrder(other) !== undefined;
+    const previous = nodes.slice(0, index).reverse().find(isOrderedSibling);
+    const sibling = previous ?? nodes.slice(index + 1).find(isOrderedSibling);
+    if (!sibling) return;
+
+    const at = orders.indexOf(naturalTreeNodeOrder(sibling)!) + (previous ? 1 : 0);
+    const lower = orders[at - 1] ?? orders[at]! - 1;
+    // Stay below the next integer: a "load more" row set aside by the caller may hold it.
+    const upper = orders[at] ?? Math.floor(lower) + 1;
+    const order = (lower + upper) / 2;
+    orders.splice(at, 0, order);
+    setNaturalTreeNodeOrder(node, order);
+  });
+}
+
 export function treeNodePinIdentity(node: TreeNode): PinnedTreeNodeIdentity {
   const name = node.type === "redis-db" ? node.objectName || (node.database != null && node.database !== "" ? `db${node.database}` : node.label) : node.objectName || node.tableName || node.label;
   return {

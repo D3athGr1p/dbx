@@ -1,5 +1,5 @@
 import type { DatabaseType, TreeNode } from "@/types/database";
-import { hasExplicitTreeLayoutOrder } from "@/lib/app/pinnedItems";
+import { hasExplicitTreeLayoutOrder, placeNewTreeNodesInNaturalOrder } from "@/lib/app/pinnedItems";
 
 const sidebarTreeCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
@@ -50,6 +50,8 @@ export function sortSidebarTreeChildrenByNameKeepingTableVGroups(parent: Pick<Tr
   const groups = children.filter((node) => node.type === "table-vgroup");
   const flat = children.filter((node) => node.type !== "table-vgroup");
   const orderedFlat = [...flat].sort((left, right) => sidebarTreeCollator.compare(left.label, right.label));
+  // Pin ordering restores each row's natural order, which would undo this sort for newly merged rows.
+  placeNewTreeNodesInNaturalOrder(orderedFlat);
   return sortSidebarTreeChildrenForParent(parent, [...groups, ...orderedFlat], databaseType);
 }
 

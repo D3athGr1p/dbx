@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { applyPinnedTreeNodeState, syncPinnedTreeNodeStateInPlace } from "@/lib/app/pinnedItems";
 import { sortSidebarTreeChildrenByNameKeepingTableVGroups } from "@/lib/sidebar/sidebarNodeOrdering";
 import { applyTableVGroupsToChildren, createTableVGroup, emptyTableVGroupLayout, moveTableToVGroup } from "@/lib/table/tableVGroup";
 import type { TreeNode } from "@/types/database";
@@ -42,5 +43,21 @@ describe("sidebar ordering keeps projected table groups pinned", () => {
     const projected = applyTableVGroupsToChildren([tableNode("t_user"), tableNode("t_order"), tableNode("t_pay")], layout, SCOPE);
     const merged = mergePageLikeStore(parent, projected, [tableNode("t_zzz")]);
     expect(merged.filter((node) => node.type === "table-vgroup").map((node) => node.label)).toEqual(["b-组", "a-组"]);
+  });
+});
+
+describe("sidebar ordering of tables merged into a loaded list", () => {
+  it("keeps a newly located table in its name position after pin ordering runs", () => {
+    const parent: TreeNode = { id: "group-tables:db1", label: "tables", type: "group-tables", connectionId: "conn-1", database: "db1" };
+    const loadMore: TreeNode = { id: "load-more:db1", label: "tree.loadMore", type: "load-more", connectionId: "conn-1", database: "db1" };
+    const listed = applyPinnedTreeNodeState([tableNode("beta"), tableNode("delta"), loadMore], new Set());
+
+    // The store merges without the "load more" row, appends it again, then applies pin ordering.
+    const rows = listed.filter((node) => node.type !== "load-more");
+    const merged = mergePageLikeStore(parent, rows, [tableNode("alpha"), tableNode("gamma"), tableNode("zeta")]);
+    const next = [...merged, ...listed.filter((node) => node.type === "load-more")];
+    syncPinnedTreeNodeStateInPlace(next, new Set());
+
+    expect(next.map((node) => node.label)).toEqual(["alpha", "beta", "delta", "gamma", "zeta", "tree.loadMore"]);
   });
 });

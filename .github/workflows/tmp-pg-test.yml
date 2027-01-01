@@ -1,0 +1,25 @@
+name: tmp pg test
+on:
+  push:
+    branches: ['ci/**']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.97.1
+        with:
+          components: rustfmt
+      - name: format
+        run: cargo fmt --check -p dbx-driver-postgres
+      - name: float tests with the fix
+        run: cargo test --locked -p dbx-driver-postgres --lib -- float
+      - name: new test must fail without the fix
+        run: |
+          f=crates/dbx-driver-postgres/src/postgres.rs
+          sed -i 's/return pg_float4_number(value);/return pg_float_number(value as f64);/; s/values, pg_float4_number));$/values, |v| pg_float_number(v as f64)));/' $f
+          git diff --stat
+          if cargo test --locked -p dbx-driver-postgres --lib -- pg_float4_arrays > base.log 2>&1; then cat base.log; echo 'passed without the fix'; exit 1; fi
+          grep -E -A3 'panicked|test result' base.log
